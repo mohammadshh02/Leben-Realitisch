@@ -158,3 +158,9 @@ input[type=date] { font: inherit; color: var(--text); background: var(--bg); bor
 code { font-size: 0.85em; background: var(--bg); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
 .routine td, .routine th { overflow-wrap: anywhere; }
 .phases td:first-child { white-space: normal; min-width: 44px; }
+
+/* Finanzierung */
+details { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; margin-bottom: 8px; }
+details[open] { padding-bottom: 6px; }
+summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+details .steps li { font-size: 0.93rem; }
