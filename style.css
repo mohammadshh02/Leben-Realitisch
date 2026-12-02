@@ -164,3 +164,7 @@ details { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; m
 details[open] { padding-bottom: 6px; }
 summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
 details .steps li { font-size: 0.93rem; }
+.fin-table td { vertical-align: top; }
+.fin-table td:first-child { color: var(--muted); padding-right: 10px; }
+.fin-table td:last-child { width: 45%; overflow-wrap: normal; }
+#fin-fields .field.inline input { width: 120px; }

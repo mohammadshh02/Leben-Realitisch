@@ -181,6 +181,24 @@ const HEALTH = {
   ],
 };
 
+/* ------------------------- Deal-Rechner ------------------------- */
+
+const FIN_FIELDS = [
+  { key: "price", label: "Kaufpreis (€)", step: 1000 },
+  { key: "equity", label: "Eigenkapital gesamt (€)", sub: "eigenes Geld + Geldgeber", step: 1000 },
+  { key: "renov", label: "Sanierung (€)", step: 1000 },
+  { key: "costsPct", label: "Kaufnebenkosten (%)", sub: "NRW: 6,5 GrESt + ca. 2 Notar + ggf. Makler", step: 0.5 },
+  { key: "rent", label: "Kaltmiete pro Monat (€)", step: 10 },
+  { key: "sqm", label: "Wohnfläche (m²)", step: 1 },
+  { key: "hausgeld", label: "Nicht umlegbare Kosten pro Monat (€)", sub: "Verwaltung, Instandhaltung WEG …", step: 5 },
+  { key: "rate", label: "Sollzins (%)", step: 0.1 },
+  { key: "tilg", label: "Anfangstilgung (%)", step: 0.5 },
+  { key: "sale", label: "Flip: Verkaufspreis saniert (€)", sub: "0 = kein Flip, nur Bestand", step: 1000 },
+  { key: "months", label: "Flip: Haltedauer (Monate)", step: 1 },
+];
+const FIN_DEFAULT = { price: 120000, equity: 30000, renov: 10000, costsPct: 10, rent: 650, sqm: 65,
+  hausgeld: 60, rate: 3.8, tilg: 2, sale: 0, months: 9 };
+
 /* ------------------------- Plan 2027 --------------------------- */
 
 // Namen älterer Plan-Ziele: werden beim Übernehmen des neuen Plans entfernt (Körper ist jetzt Fundament)
@@ -300,7 +318,7 @@ function defaultState() {
   TIME_FIELDS.forEach(f => { time[f.key] = f.def; });
   return { time, timeVersion: TIME_VERSION, quoteDefault: 60, maxActive: 3, goals: [], checks: {},
     milestones: {}, sprint: JSON.parse(JSON.stringify(SPRINT_DEFAULT)),
-    daily: {}, healthStart: "2026-09-26" };
+    daily: {}, healthStart: "2026-09-26", finance: Object.assign({}, FIN_DEFAULT) };
 }
 
 function mergeState(data) {
@@ -313,6 +331,7 @@ function mergeState(data) {
   merged.milestones = Object.assign({}, data && data.milestones);
   if (!merged.sprint || !Array.isArray(merged.sprint.books)) merged.sprint = defaultState().sprint;
   if (!merged.daily || typeof merged.daily !== "object") merged.daily = {};
+  merged.finance = Object.assign({}, FIN_DEFAULT, data && data.finance);
   return merged;
 }
 
@@ -423,6 +442,7 @@ function fits(hours, ignoreId) {
 /* --------------------------- Render ---------------------------- */
 
 function render() {
+  renderFinanceFields();
   renderSprint();
   renderHealthToday();
   renderOverview();
@@ -598,8 +618,77 @@ $("#health-start").addEventListener("change", e => {
   renderHealthPlan();
 });
 
+function renderFinanceFields() {
+  $("#fin-fields").innerHTML = FIN_FIELDS.map(f => `<label class="field inline"><span>${esc(f.label)}${f.sub ? `<small>${esc(f.sub)}</small>` : ""}</span>
+    <input type="number" min="0" step="${f.step}" data-fin="${f.key}" value="${state.finance[f.key]}"></label>`).join("");
+}
+
+function bindFinanceFields() {
+  $("#fin-fields").addEventListener("input", e => {
+    const k = e.target.dataset.fin;
+    if (!k) return;
+    const v = parseFloat(e.target.value);
+    state.finance[k] = isNaN(v) ? 0 : v;
+    saveState();
+    renderFinance();
+  });
+}
+
+function renderFinance() {
+  const f = state.finance;
+  const eur = n => Math.round(n).toLocaleString("de-DE") + " €";
+  const pct = n => (Math.round(n * 10) / 10).toLocaleString("de-DE") + " %";
+  const costs = f.price * f.costsPct / 100;
+  const total = f.price + costs + f.renov;
+  const loan = Math.max(0, total - f.equity);
+  const ltv = f.price > 0 ? loan / f.price * 100 : 0;
+  const monthly = loan * (f.rate + f.tilg) / 100 / 12;
+  const interest = loan * f.rate / 100 / 12;
+  const reserve = f.sqm * 1;
+  const cash = f.rent - monthly - f.hausgeld - reserve;
+  const gross = f.price > 0 ? f.rent * 12 / f.price * 100 : 0;
+  const dscr = monthly > 0 ? (f.rent - f.hausgeld) / monthly : 0;
+  const isFlip = f.sale > 0;
+  const holdCost = interest * f.months;
+  const sellCost = f.sale * 0.03;
+  const flipProfit = f.sale - total - holdCost - sellCost;
+  const flipMargin = total > 0 ? flipProfit / total * 100 : 0;
+  const coversCosts = f.equity >= costs;
+  const cls = isFlip
+    ? (flipMargin >= 15 && coversCosts ? "ok" : flipMargin >= 10 ? "warn" : "bad")
+    : (cash >= 0 && coversCosts && gross >= 5 ? "ok" : cash >= -50 ? "warn" : "bad");
+  const notes = [];
+  if (!coversCosts) notes.push(`Dein Eigenkapital deckt die Nebenkosten (${eur(costs)}) nicht. Das finanzieren die meisten Banken nicht.`);
+  if (ltv > 100) notes.push(`Das wäre eine Finanzierung über 100 % vom Kaufpreis (${pct(ltv)}). Die bekommst du kaum, nur mit sehr starker Bonität.`);
+  else if (ltv > 90) notes.push(`Die Bank finanziert ${pct(ltv)} vom Kaufpreis. Das geht nur mit gutem Einkommen und kostet einen Zinsaufschlag.`);
+  if (isFlip) {
+    notes.push(flipMargin >= 15
+      ? `Die Flip-Marge liegt bei ${pct(flipMargin)}. Das erreicht das Ziel von 15–20 %. Prüf jetzt Sanierungsangebote und Vergleichspreise.`
+      : `Die Flip-Marge liegt bei ${pct(flipMargin)}, also unter 15 %. Nicht kaufen, lieber vermitteln, oder den Einkaufspreis drücken.`);
+  } else {
+  if (gross < 5) notes.push("Die Bruttomietrendite liegt unter 5 %. Mit Kredit wird das meist ein Minusgeschäft.");
+  if (dscr > 0 && dscr < 1.2) notes.push(`Der DSCR liegt bei ${dscr.toFixed(2).replace(".", ",")}, also unter 1,2. Die Miete deckt den Kapitaldienst nicht sicher.`);
+  notes.push(cash >= 0
+    ? "Der Cashflow ist positiv. Das passt zu deiner Regel „kein Deal ins Minus“. Mach jetzt den Stresstest: mehr Zins, Leerstand."
+    : "Der Cashflow ist negativ. Nach deiner Regel heißt das: kein Deal, oder du verhandelst den Kaufpreis runter.");
+  }
+  $("#fin-result").innerHTML = `<table class="history fin-table" style="margin-top:10px"><tbody>
+      <tr><td>Kaufnebenkosten</td><td>${eur(costs)}</td></tr>
+      <tr><td>Gesamtkosten (Kauf + Nebenkosten + Sanierung)</td><td>${eur(total)}</td></tr>
+      <tr><td>Darlehen</td><td>${eur(loan)} (${pct(ltv)} vom Kaufpreis)</td></tr>
+      <tr><td>Rate pro Monat</td><td>${eur(monthly)} (davon Zins ${eur(interest)})</td></tr>
+      <tr><td>Rücklage pro Monat (1 € pro m²)</td><td>${eur(reserve)}</td></tr>
+      <tr><td><strong>Cashflow pro Monat</strong></td><td><strong>${eur(cash)}</strong></td></tr>
+      <tr><td>Bruttomietrendite · DSCR</td><td>${pct(gross)} · ${dscr.toFixed(2).replace(".", ",")}</td></tr>
+      ${isFlip ? `<tr><td>Flip: Zinsen Haltedauer + Verkaufskosten (3 %)</td><td>${eur(holdCost + sellCost)}</td></tr>
+      <tr><td><strong>Flip: Gewinn vor Steuern</strong></td><td><strong>${eur(flipProfit)} (${pct(flipMargin)})</strong></td></tr>` : ""}
+    </tbody></table>
+    <div class="msg ${cls}">${notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>`;
+}
+
 function renderPlan() {
   renderHealthPlan();
+  renderFinance();
   const jobs = weeklyHours(TIME_FIELDS.find(f => f.key === "job1")) + weeklyHours(TIME_FIELDS.find(f => f.key === "job2"));
   const free = Math.max(0, freeHours());
   const planH = PLAN.goals.reduce((s, g) => s + g.hours, 0);
@@ -944,4 +1033,5 @@ $("#reset").addEventListener("click", () => {
   render();
 });
 
+bindFinanceFields();
 render();

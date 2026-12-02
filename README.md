@@ -13,7 +13,7 @@ Die App rechnet aus, wie viel Zeit du **wirklich** hast, und lässt dich nur so 
 
 ## Plan 2027
 
-Im Tab **Plan 2027** stehen die drei Säulen (Geld & Baulia UG, Redner, Körper) mit Quartalszielen zum Abhaken, die Regeln, die Tagesroutine und die bewusst geparkten Projekte. Die Karte **Finanzierung** erklärt Bank, Förderung (KfW, NRW.BANK), Familie als Geldgeber, islamkonforme Wege, was illegal ist, und wie man jeden Deal durchrechnet. Mit „Plan in meine Ziele übernehmen“ landen die Wochenziele direkt in der Zielplanung, inklusive Realitäts-Check.
+Im Tab **Plan 2027** stehen die drei Säulen (Geld & Baulia UG, Redner, Körper) mit Quartalszielen zum Abhaken, die Regeln, die Tagesroutine und die bewusst geparkten Projekte. Die Karte **Finanzierung** zeigt Wege, mit wenig Eigenkapital und frischer UG zu starten (Erbenhaus-Provisionen, Kleinst-Assets, Kaufoption mit Baurecht, JV-Flip, Geldgeber, Eigenkapitalersatz, Zwangsversteigerung). Dazu kommen Bank-Mappe, Struktur, Förderung, eine Tabu-Liste und ein Deal-Rechner für Bestand und Flip. Mit „Plan in meine Ziele übernehmen“ landen die Wochenziele direkt in der Zielplanung, inklusive Realitäts-Check.
 
 ## Starten
 
